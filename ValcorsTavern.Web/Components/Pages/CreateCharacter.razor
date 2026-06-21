@@ -1,0 +1,140 @@
+﻿@page "/campaigns/{CampaignId:int}/characters/create"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Authorization
+@using ValcorsTavern.Web.Data
+@using ValcorsTavern.Web.Models
+@inject ApplicationDbContext Db
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Nav
+
+<h1>Create Character</h1>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<EditForm Model="model" OnValidSubmit="HandleSubmit">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label>Name</label>
+        <InputText class="form-control" @bind-Value="model.Name" />
+    </div>
+
+    <div class="mb-3">
+        <label>Class</label>
+        <InputText class="form-control" @bind-Value="model.Class" />
+    </div>
+
+    <div class="mb-3">
+        <label>Level</label>
+        <InputNumber class="form-control" @bind-Value="model.Level" />
+    </div>
+
+    <div class="mb-3">
+        <label>XP</label>
+        <InputNumber class="form-control" @bind-Value="model.XP" />
+    </div>
+
+    <div class="mb-3">
+        <label>Current HP</label>
+        <InputNumber class="form-control" @bind-Value="model.HPCurrent" />
+    </div>
+
+    <div class="mb-3">
+        <label>Max HP</label>
+        <InputNumber class="form-control" @bind-Value="model.HPMax" />
+    </div>
+
+    <div class="mb-3">
+        <label>AC</label>
+        <InputNumber class="form-control" @bind-Value="model.AC" />
+    </div>
+
+    <div class="mb-3">
+        <label>Notes</label>
+        <InputTextArea class="form-control" @bind-Value="model.Notes" />
+    </div>
+
+    <button class="btn btn-primary" type="submit">Create</button>
+    <a class="btn btn-secondary" href="/campaigns/@CampaignId/characters">Cancel</a>
+</EditForm>
+
+@code {
+    [Parameter] public int CampaignId { get; set; }
+
+    private CreateCharacterModel model = new()
+        {
+            Level = 1,
+            AC = 10
+        };
+
+    private string? errorMessage;
+
+    private async Task HandleSubmit()
+    {
+        errorMessage = null;
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            errorMessage = "You must be logged in to create a character.";
+            return;
+        }
+
+        var userId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            errorMessage = "Could not find the logged-in user's ID.";
+            return;
+        }
+
+        var character = new Character
+            {
+                CampaignId = CampaignId,
+                UserId = userId,
+                Name = model.Name,
+                Class = model.Class,
+                Level = model.Level,
+                XP = model.XP,
+                HPCurrent = model.HPCurrent,
+                HPMax = model.HPMax,
+                AC = model.AC,
+                Notes = model.Notes,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+
+        Db.Characters.Add(character);
+        await Db.SaveChangesAsync();
+
+        Nav.NavigateTo($"/campaigns/{CampaignId}/characters");
+    }
+
+    private class CreateCharacterModel
+    {
+        [Required]
+        [StringLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        [StringLength(100)]
+        public string? Class { get; set; }
+
+        public int Level { get; set; } = 1;
+
+        public int XP { get; set; }
+
+        public int HPCurrent { get; set; }
+
+        public int HPMax { get; set; }
+
+        public int AC { get; set; } = 10;
+
+        [StringLength(2000)]
+        public string? Notes { get; set; }
+    }
+}

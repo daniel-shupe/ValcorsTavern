@@ -1,0 +1,54 @@
+﻿@page "/campaigns/{CampaignId:int}/characters"
+@using Microsoft.EntityFrameworkCore
+@using ValcorsTavern.Web.Data
+@using ValcorsTavern.Web.Models
+@inject ApplicationDbContext Db
+
+<h1>Characters</h1>
+
+<p>
+    <a class="btn btn-primary" href="/campaigns/@CampaignId/characters/create">
+        Create Character
+    </a>
+</p>
+
+@if (characters is null)
+{
+    <p>Loading...</p>
+}
+else if (characters.Count == 0)
+{
+    <p>No characters yet.</p>
+}
+else
+{
+    <ul>
+        @foreach (var character in characters)
+        {
+            <li>
+                <strong>@character.Name</strong>
+                — Level @character.Level @character.Class
+                — HP @character.HPCurrent/@character.HPMax
+                — AC @character.AC
+            </li>
+        }
+    </ul>
+}
+
+<p>
+    <a href="/campaigns/@CampaignId">Back to campaign</a>
+</p>
+
+@code {
+    [Parameter] public int CampaignId { get; set; }
+
+    private List<Character>? characters;
+
+    protected override async Task OnInitializedAsync()
+    {
+        characters = await Db.Characters
+            .Where(c => c.CampaignId == CampaignId)
+            .OrderBy(c => c.Name)
+            .ToListAsync();
+    }
+}

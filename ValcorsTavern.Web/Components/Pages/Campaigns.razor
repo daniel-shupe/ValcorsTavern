@@ -1,0 +1,54 @@
+﻿@page "/campaigns"
+@using Microsoft.EntityFrameworkCore
+@using ValcorsTavern.Web.Data
+@using ValcorsTavern.Web.Models
+@inject ApplicationDbContext Db
+@inject NavigationManager Nav
+
+<h1>Campaigns</h1>
+
+<p>
+    <button class="btn btn-primary" @onclick="CreateCampaign">
+        Create Campaign
+    </button>
+</p>
+
+@if (campaigns is null)
+{
+    <p>Loading...</p>
+}
+else if (campaigns.Count == 0)
+{
+    <p>No campaigns yet.</p>
+}
+else
+{
+    <ul>
+        @foreach (var campaign in campaigns)
+        {
+            <li>
+                <a href="/campaigns/@campaign.Id">@campaign.Name</a>
+                @if (!string.IsNullOrWhiteSpace(campaign.Description))
+                {
+                    <div>@campaign.Description</div>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private List<Campaign>? campaigns;
+
+    protected override async Task OnInitializedAsync()
+    {
+        campaigns = await Db.Campaigns
+            .OrderByDescending(c => c.CreatedAtUtc)
+            .ToListAsync();
+    }
+
+    private void CreateCampaign()
+    {
+        Nav.NavigateTo("/campaigns/create");
+    }
+}

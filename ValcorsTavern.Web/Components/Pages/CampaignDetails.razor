@@ -1,0 +1,108 @@
+﻿@page "/campaigns/{Id:int}"
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+@using ValcorsTavern.Web.Data
+@using ValcorsTavern.Web.Models
+@inject ApplicationDbContext Db
+@inject AuthenticationStateProvider AuthStateProvider
+
+@if (campaign is null)
+{
+    <p>Campaign not found.</p>
+}
+else
+{
+    <h1>@campaign.Name</h1>
+
+    @if (!string.IsNullOrWhiteSpace(campaign.Description))
+    {
+        <p>@campaign.Description</p>
+    }
+    <p>
+        <a class="btn btn-secondary" href="/campaigns/@Id/characters">
+            Characters
+        </a>
+    </p>
+    <p>
+        <a class="btn btn-primary" href="/campaigns/@Id/threads/adventure">
+            Adventure Thread
+        </a>
+
+        <a class="btn btn-secondary" href="/campaigns/@Id/threads/campfire">
+            Campfire Thread
+        </a>
+    </p>
+    <p><strong>Created:</strong> @campaign.CreatedAtUtc.ToLocalTime()</p>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-info">@message</div>
+    }
+
+    @if (isLoggedIn && !isMember)
+    {
+        <button class="btn btn-primary" @onclick="JoinCampaign">Join Campaign</button>
+    }
+    else if (isMember)
+    {
+        <p><strong>You are a member of this campaign.</strong></p>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Campaign? campaign;
+    private string? userId;
+    private bool isLoggedIn;
+    private bool isMember;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        campaign = await Db.Campaigns.FirstOrDefaultAsync(c => c.Id == Id);
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        isLoggedIn = user.Identity?.IsAuthenticated == true;
+        userId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (!string.IsNullOrWhiteSpace(userId))
+        {
+            isMember = await Db.CampaignMembers
+                .AnyAsync(m => m.CampaignId == Id && m.UserId == userId);
+        }
+    }
+
+    private async Task JoinCampaign()
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            message = "You must be logged in to join.";
+            return;
+        }
+
+        var alreadyMember = await Db.CampaignMembers
+            .AnyAsync(m => m.CampaignId == Id && m.UserId == userId);
+
+        if (alreadyMember)
+        {
+            isMember = true;
+            message = "You are already a member.";
+            return;
+        }
+
+        Db.CampaignMembers.Add(new CampaignMember
+            {
+                CampaignId = Id,
+                UserId = userId,
+                Role = "Player"
+            });
+
+        await Db.SaveChangesAsync();
+
+        isMember = true;
+        message = "You joined the campaign.";
+    }
+}

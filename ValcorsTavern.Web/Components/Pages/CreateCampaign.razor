@@ -1,0 +1,91 @@
+﻿@page "/campaigns/create"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Authorization
+@using ValcorsTavern.Web.Data
+@using ValcorsTavern.Web.Models
+@inject ApplicationDbContext Db
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthStateProvider
+
+<h1>Create Campaign</h1>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<EditForm Model="model" OnValidSubmit="HandleSubmit">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label>Name</label>
+        <InputText class="form-control" @bind-Value="model.Name" />
+    </div>
+
+    <div class="mb-3">
+        <label>Description</label>
+        <InputTextArea class="form-control" @bind-Value="model.Description" />
+    </div>
+
+    <button class="btn btn-primary" type="submit">Create</button>
+</EditForm>
+
+@code {
+    private CreateCampaignModel model = new();
+    private string? errorMessage;
+
+    private async Task HandleSubmit()
+    {
+        errorMessage = null;
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            errorMessage = "You must be logged in to create a campaign.";
+            return;
+        }
+
+        var userId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            errorMessage = "Could not find the logged-in user's ID.";
+            return;
+        }
+
+        var campaign = new Campaign
+            {
+                Name = model.Name,
+                Description = model.Description,
+                OwnerId = userId,
+                CreatedAtUtc = DateTime.UtcNow,
+                IsActive = true
+            };
+
+        Db.Campaigns.Add(campaign);
+
+        Db.CampaignMembers.Add(new CampaignMember
+            {
+                Campaign = campaign,
+                UserId = userId,
+                Role = "GM"
+            });
+
+        await Db.SaveChangesAsync();
+
+        Nav.NavigateTo($"/campaigns/{campaign.Id}");
+    }
+
+    private class CreateCampaignModel
+    {
+        [Required]
+        [StringLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        [StringLength(2000)]
+        public string? Description { get; set; }
+    }
+}

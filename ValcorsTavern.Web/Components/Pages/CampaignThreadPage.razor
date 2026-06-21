@@ -1,0 +1,227 @@
+﻿@page "/campaigns/{CampaignId:int}/threads/{ThreadType}"
+@using System.ComponentModel.DataAnnotations
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+@using ValcorsTavern.Web.Data
+@using ValcorsTavern.Web.Models
+@using ValcorsTavern.Web.Services
+@inject ApplicationDbContext Db
+@inject AuthenticationStateProvider AuthStateProvider
+@inject DiceRoller DiceRoller
+
+<h1>@threadTitle</h1>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (posts is null)
+{
+    <p>Loading...</p>
+}
+else if (posts.Count == 0)
+{
+    <p>No posts yet.</p>
+}
+else
+{
+    @foreach (var post in posts)
+    {
+        <div class="card mb-3">
+            <div class="card-header">
+                <strong>@post.AuthorId</strong>
+                <span class="text-muted">
+                    @post.CreatedAtUtc.ToLocalTime()
+                </span>
+            </div>
+
+            <div class="card-body">
+                <p>@post.Content</p>
+            </div>
+
+            @if (rollsByPostId.TryGetValue(post.Id, out var postRolls))
+            {
+                <div class="card-footer">
+                    @foreach (var roll in postRolls)
+                    {
+                        <div>
+                            🎲 <strong>@roll.Expression</strong> = @roll.Total
+                            <br />
+                            <small>@roll.Breakdown</small>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+}
+
+<hr />
+
+<h3>New Post</h3>
+
+<EditForm Model="model" OnValidSubmit="CreatePost">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <InputTextArea class="form-control" rows="6" @bind-Value="model.Content" />
+    </div>
+
+    <div class="mb-3">
+        <label>Dice Roll Optional</label>
+        <InputText class="form-control" @bind-Value="model.DiceExpression" placeholder="1d20+2" />
+    </div>
+
+    <button class="btn btn-primary" type="submit">Post</button>
+    <a class="btn btn-secondary" href="/campaigns/@CampaignId">Back</a>
+</EditForm>
+
+@code {
+    [Parameter] public int CampaignId { get; set; }
+    [Parameter] public string ThreadType { get; set; } = string.Empty;
+
+    private CampaignThread? campaignThread;
+    private List<Post>? posts;
+    private Dictionary<int, List<DiceRoll>> rollsByPostId = new();
+    private PostModel model = new();
+    private string? errorMessage;
+    private string threadTitle = "Thread";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var normalizedType = NormalizeThreadType(ThreadType);
+        threadTitle = normalizedType == "Campfire" ? "Campfire Thread" : "Adventure Thread";
+
+        campaignThread = await Db.CampaignThreads
+            .FirstOrDefaultAsync(t => t.CampaignId == CampaignId && t.Type == normalizedType);
+
+        if (campaignThread is null)
+        {
+            campaignThread = new CampaignThread
+                {
+                    CampaignId = CampaignId,
+                    Title = threadTitle,
+                    Type = normalizedType,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+
+            Db.CampaignThreads.Add(campaignThread);
+            await Db.SaveChangesAsync();
+        }
+
+        await LoadPosts();
+    }
+
+    private async Task LoadPosts()
+    {
+        if (campaignThread is null)
+        {
+            posts = new List<Post>();
+            rollsByPostId = new Dictionary<int, List<DiceRoll>>();
+            return;
+        }
+
+        posts = await Db.Posts
+            .Where(p => p.ThreadId == campaignThread.Id)
+            .OrderBy(p => p.CreatedAtUtc)
+            .ToListAsync();
+
+        var postIds = posts.Select(p => p.Id).ToList();
+
+        var rolls = await Db.DiceRolls
+            .Where(r => postIds.Contains(r.PostId))
+            .OrderBy(r => r.CreatedAtUtc)
+            .ToListAsync();
+
+        rollsByPostId = rolls
+            .GroupBy(r => r.PostId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+    }
+
+    private async Task CreatePost()
+    {
+        errorMessage = null;
+
+        if (campaignThread is null)
+        {
+            errorMessage = "Thread could not be loaded.";
+            return;
+        }
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            errorMessage = "You must be logged in to post.";
+            return;
+        }
+
+        var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            errorMessage = "Could not find the logged-in user's ID.";
+            return;
+        }
+
+        var post = new Post
+            {
+                ThreadId = campaignThread.Id,
+                AuthorId = userId,
+                //AuthorName = user.Identity?.Name ?? "Unknown",
+                Content = model.Content,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+
+        Db.Posts.Add(post);
+
+        await Db.SaveChangesAsync();
+
+        if (!string.IsNullOrWhiteSpace(model.DiceExpression))
+        {
+            var rollResult = DiceRoller.Roll(model.DiceExpression);
+
+            Db.DiceRolls.Add(new DiceRoll
+                {
+                    PostId = post.Id,
+                    Expression = rollResult.Expression,
+                    Total = rollResult.Total,
+                    Breakdown = rollResult.Breakdown,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+
+            await Db.SaveChangesAsync();
+        }
+
+        model = new PostModel();
+        await LoadPosts();
+    }
+
+    private static string NormalizeThreadType(string value)
+    {
+        return value.Equals("campfire", StringComparison.OrdinalIgnoreCase)
+            ? "Campfire"
+            : "Adventure";
+    }
+
+    /*private static string GetAuthorDisplayName(Post post)
+    {
+        return string.IsNullOrWhiteSpace(post.AuthorName)
+            ? post.AuthorId
+            : post.AuthorName;
+    }*/
+
+    private class PostModel
+    {
+        [Required]
+        [StringLength(8000)]
+        public string Content { get; set; } = string.Empty;
+
+        [StringLength(50)]
+        public string? DiceExpression { get; set; }
+    }
+}
