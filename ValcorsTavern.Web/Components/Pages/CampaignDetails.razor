@@ -18,11 +18,8 @@ else
     {
         <p>@campaign.Description</p>
     }
-    <p>
-        <a class="btn btn-secondary" href="/campaigns/@Id/characters">
-            Characters
-        </a>
-    </p>
+    <h3>Play</h3>
+
     <p>
         <a class="btn btn-primary" href="/campaigns/@Id/threads/adventure">
             Adventure Thread
@@ -31,6 +28,17 @@ else
         <a class="btn btn-secondary" href="/campaigns/@Id/threads/campfire">
             Campfire Thread
         </a>
+    </p>
+
+    <h3>Campaign Tools</h3>
+
+    <p>
+        <a class="btn btn-secondary" href="/campaigns/@Id/characters">
+            Characters
+        </a>
+    </p>
+    <p>
+        <strong>Members:</strong> @memberCount
     </p>
     <p><strong>Created:</strong> @campaign.CreatedAtUtc.ToLocalTime()</p>
 
@@ -56,6 +64,7 @@ else
     private string? userId;
     private bool isLoggedIn;
     private bool isMember;
+    private int memberCount;
     private string? message;
 
     protected override async Task OnInitializedAsync()
@@ -72,6 +81,8 @@ else
         {
             isMember = await Db.CampaignMembers
                 .AnyAsync(m => m.CampaignId == Id && m.UserId == userId);
+            memberCount = await Db.CampaignMembers
+    .CountAsync(m => m.CampaignId == Id);
         }
     }
 

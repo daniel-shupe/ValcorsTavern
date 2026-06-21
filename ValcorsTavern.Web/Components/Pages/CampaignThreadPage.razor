@@ -35,6 +35,10 @@ else
                 <span class="text-muted">
                     @post.CreatedAtUtc.ToLocalTime()
                 </span>
+                <a class="btn btn-sm btn-outline-secondary float-end"
+                   href="/posts/@post.Id/edit">
+                    Edit
+                </a>
             </div>
 
             <div class="card-body">

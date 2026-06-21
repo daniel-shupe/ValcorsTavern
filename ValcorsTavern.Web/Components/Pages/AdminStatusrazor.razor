@@ -1,0 +1,45 @@
+﻿@page "/admin/status"
+@using Microsoft.EntityFrameworkCore
+@using ValcorsTavern.Web.Data
+@inject ApplicationDbContext Db
+
+<h1>Admin Status</h1>
+
+@if (!loaded)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <ul>
+        <li><strong>Campaigns:</strong> @campaignCount</li>
+        <li><strong>Campaign Members:</strong> @memberCount</li>
+        <li><strong>Characters:</strong> @characterCount</li>
+        <li><strong>Threads:</strong> @threadCount</li>
+        <li><strong>Posts:</strong> @postCount</li>
+        <li><strong>Dice Rolls:</strong> @diceRollCount</li>
+    </ul>
+}
+
+@code {
+    private bool loaded;
+
+    private int campaignCount;
+    private int memberCount;
+    private int characterCount;
+    private int threadCount;
+    private int postCount;
+    private int diceRollCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        campaignCount = await Db.Campaigns.CountAsync();
+        memberCount = await Db.CampaignMembers.CountAsync();
+        characterCount = await Db.Characters.CountAsync();
+        threadCount = await Db.CampaignThreads.CountAsync();
+        postCount = await Db.Posts.CountAsync();
+        diceRollCount = await Db.DiceRolls.CountAsync();
+
+        loaded = true;
+    }
+}

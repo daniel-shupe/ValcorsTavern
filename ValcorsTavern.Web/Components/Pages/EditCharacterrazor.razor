@@ -1,0 +1,133 @@
+﻿@page "/characters/{Id:int}/edit"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.EntityFrameworkCore
+@using ValcorsTavern.Web.Data
+@using ValcorsTavern.Web.Models
+@inject ApplicationDbContext Db
+@inject NavigationManager Nav
+
+<h1>Edit Character</h1>
+
+@if (character is null)
+{
+    <p>Character not found.</p>
+}
+else
+{
+    <EditForm Model="model" OnValidSubmit="SaveCharacter">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label>Name</label>
+            <InputText class="form-control" @bind-Value="model.Name" />
+        </div>
+
+        <div class="mb-3">
+            <label>Class</label>
+            <InputText class="form-control" @bind-Value="model.Class" />
+        </div>
+
+        <div class="mb-3">
+            <label>Level</label>
+            <InputNumber class="form-control" @bind-Value="model.Level" />
+        </div>
+
+        <div class="mb-3">
+            <label>XP</label>
+            <InputNumber class="form-control" @bind-Value="model.XP" />
+        </div>
+
+        <div class="mb-3">
+            <label>Current HP</label>
+            <InputNumber class="form-control" @bind-Value="model.HPCurrent" />
+        </div>
+
+        <div class="mb-3">
+            <label>Max HP</label>
+            <InputNumber class="form-control" @bind-Value="model.HPMax" />
+        </div>
+
+        <div class="mb-3">
+            <label>AC</label>
+            <InputNumber class="form-control" @bind-Value="model.AC" />
+        </div>
+
+        <div class="mb-3">
+            <label>Notes</label>
+            <InputTextArea class="form-control" rows="6" @bind-Value="model.Notes" />
+        </div>
+
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-secondary" href="/characters/@Id">Cancel</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Character? character;
+    private EditCharacterModel model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        character = await Db.Characters.FirstOrDefaultAsync(c => c.Id == Id);
+
+        if (character is null)
+        {
+            return;
+        }
+
+        model = new EditCharacterModel
+            {
+                Name = character.Name,
+                Class = character.Class,
+                Level = character.Level,
+                XP = character.XP,
+                HPCurrent = character.HPCurrent,
+                HPMax = character.HPMax,
+                AC = character.AC,
+                Notes = character.Notes
+            };
+    }
+
+    private async Task SaveCharacter()
+    {
+        if (character is null)
+        {
+            return;
+        }
+
+        character.Name = model.Name;
+        character.Class = model.Class;
+        character.Level = model.Level;
+        character.XP = model.XP;
+        character.HPCurrent = model.HPCurrent;
+        character.HPMax = model.HPMax;
+        character.AC = model.AC;
+        character.Notes = model.Notes;
+
+        await Db.SaveChangesAsync();
+
+        Nav.NavigateTo($"/characters/{Id}");
+    }
+
+    private class EditCharacterModel
+    {
+        [Required]
+        [StringLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        [StringLength(100)]
+        public string? Class { get; set; }
+
+        public int Level { get; set; } = 1;
+        public int XP { get; set; }
+        public int HPCurrent { get; set; }
+        public int HPMax { get; set; }
+        public int AC { get; set; } = 10;
+
+        [StringLength(2000)]
+        public string? Notes { get; set; }
+    }
+}

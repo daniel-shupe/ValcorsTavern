@@ -1,0 +1,92 @@
+﻿@page "/characters/{Id:int}"
+@using Microsoft.EntityFrameworkCore
+@using ValcorsTavern.Web.Data
+@using ValcorsTavern.Web.Models
+@inject NavigationManager Nav
+@inject ApplicationDbContext Db
+
+@if (character is null)
+{
+    <p>Character not found.</p>
+}
+else
+{
+    <h1>@character.Name</h1>
+
+    <div class="card">
+        <div class="card-body">
+
+            <p>
+                <strong>Class:</strong> @character.Class
+            </p>
+
+            <p>
+                <strong>Level:</strong> @character.Level
+            </p>
+
+            <p>
+                <strong>XP:</strong> @character.XP
+            </p>
+
+            <p>
+                <strong>HP:</strong>
+                @character.HPCurrent / @character.HPMax
+            </p>
+
+            <p>
+                <strong>AC:</strong>
+                @character.AC
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(character.Notes))
+            {
+                <hr />
+
+                <h4>Notes</h4>
+
+                <p>@character.Notes</p>
+            }
+        </div>
+    </div>
+
+    <br />
+    <button class="btn btn-danger" @onclick="DeleteCharacter">
+        Delete
+    </button>
+    <a class="btn btn-primary" href="/characters/@Id/edit">
+        Edit
+    </a>
+    <a class="btn btn-secondary"
+       href="/campaigns/@character.CampaignId/characters">
+        Back
+    </a>
+}
+
+@code {
+
+    [Parameter]
+    public int Id { get; set; }
+
+    private Character? character;
+
+    protected override async Task OnInitializedAsync()
+    {
+        character = await Db.Characters
+            .FirstOrDefaultAsync(c => c.Id == Id);
+    }
+    private async Task DeleteCharacter()
+    {
+        if (character is null)
+        {
+            return;
+        }
+
+        var campaignId = character.CampaignId;
+
+        Db.Characters.Remove(character);
+        await Db.SaveChangesAsync();
+
+        Nav.NavigateTo($"/campaigns/{campaignId}/characters");
+    }
+
+}

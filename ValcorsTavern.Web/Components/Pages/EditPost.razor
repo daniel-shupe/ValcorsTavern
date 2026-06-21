@@ -1,0 +1,84 @@
+﻿@page "/posts/{Id:int}/edit"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.EntityFrameworkCore
+@using ValcorsTavern.Web.Data
+@using ValcorsTavern.Web.Models
+@inject ApplicationDbContext Db
+@inject NavigationManager Nav
+
+<h1>Edit Post</h1>
+
+@if (post is null)
+{
+    <p>Post not found.</p>
+}
+else
+{
+    <EditForm Model="model" OnValidSubmit="SavePost">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <InputTextArea class="form-control" rows="8" @bind-Value="model.Content" />
+        </div>
+
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn btn-secondary" href="@returnUrl">Cancel</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Post? post;
+    private CampaignThread? thread;
+    private EditPostModel model = new();
+    private string returnUrl = "/campaigns";
+
+    protected override async Task OnInitializedAsync()
+    {
+        post = await Db.Posts.FirstOrDefaultAsync(p => p.Id == Id);
+
+        if (post is null)
+        {
+            return;
+        }
+
+        thread = await Db.CampaignThreads.FirstOrDefaultAsync(t => t.Id == post.ThreadId);
+
+        if (thread is not null)
+        {
+            var threadPath = thread.Type.Equals("Campfire", StringComparison.OrdinalIgnoreCase)
+                ? "campfire"
+                : "adventure";
+
+            returnUrl = $"/campaigns/{thread.CampaignId}/threads/{threadPath}";
+        }
+
+        model = new EditPostModel
+            {
+                Content = post.Content
+            };
+    }
+
+    private async Task SavePost()
+    {
+        if (post is null)
+        {
+            return;
+        }
+
+        post.Content = model.Content;
+
+        await Db.SaveChangesAsync();
+
+        Nav.NavigateTo(returnUrl);
+    }
+
+    private class EditPostModel
+    {
+        [Required]
+        [StringLength(8000)]
+        public string Content { get; set; } = string.Empty;
+    }
+}
