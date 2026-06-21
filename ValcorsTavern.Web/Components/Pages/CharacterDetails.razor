@@ -50,9 +50,26 @@ else
     </div>
 
     <br />
-    <button class="btn btn-danger" @onclick="DeleteCharacter">
-        Delete
-    </button>
+    @if (!showDeleteConfirm)
+    {
+        <button class="btn btn-danger" @onclick="() => showDeleteConfirm = true">
+            Delete
+        </button>
+    }
+    else
+    {
+        <div class="alert alert-warning mt-3">
+            <p>Delete this character?</p>
+
+            <button class="btn btn-danger" @onclick="DeleteCharacter">
+                Yes, Delete
+            </button>
+
+            <button class="btn btn-secondary" @onclick="() => showDeleteConfirm = false">
+                Cancel
+            </button>
+        </div>
+    }
     <a class="btn btn-primary" href="/characters/@Id/edit">
         Edit
     </a>
@@ -68,6 +85,7 @@ else
     public int Id { get; set; }
 
     private Character? character;
+    private bool showDeleteConfirm;
 
     protected override async Task OnInitializedAsync()
     {
